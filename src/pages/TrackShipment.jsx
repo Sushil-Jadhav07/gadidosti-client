@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Phone, Check, Truck, MapPin, Clock, AlertTriangle, Package, Hash, PackagePlus, PackageMinus, CheckCircle2, Star, Link2, Zap, Camera, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Phone, Check, Truck, MapPin, Clock, AlertTriangle, Package, Hash, PackagePlus, PackageMinus, CheckCircle2, Star, Link2, Zap, Camera, ChevronLeft, ChevronRight, Wrench } from "lucide-react";
 import StatusBadge from "../components/StatusBadge";
 import BottomSheet from "../components/BottomSheet";
 import ChatWindow from "../components/ChatWindow";
@@ -275,7 +275,10 @@ export default function TrackShipment() {
         TIMELINE_STEPS.findIndex((step) => step === newStatus),
         0
       );
-      return { ...b, status: newStatus, currentStep: newStep };
+      // Carried straight from the socket payload (same projectTrip shape the backend already
+      // sends) — a driver-toggled overlay, independent of status/currentStep above, so it's
+      // applied every time regardless of whether the status itself actually changed.
+      return { ...b, status: newStatus, currentStep: newStep, underMaintenance: !!trip.underMaintenance, maintenanceSince: trip.maintenanceSince || null };
     };
 
     setLiveBookings((current) => current.map(applyStatus));
@@ -519,6 +522,20 @@ export default function TrackShipment() {
                   <StatusBadge status={activeBooking.status} />
                 </div>
               </div>
+
+              {activeBooking.underMaintenance && (
+                <div className="mb-4 bg-orange-50 border border-orange-200 rounded-xl p-3 flex items-start gap-2.5">
+                  <Wrench className="w-4 h-4 text-orange-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold text-orange-800">Shipment Under Maintenance</p>
+                    <p className="text-xs text-orange-700 mt-0.5">
+                      Your driver has marked this shipment under maintenance
+                      {activeBooking.maintenanceSince ? ` since ${new Date(activeBooking.maintenanceSince).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : ""}.
+                      We'll update you once it's back on the way.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Route rail — pickup, any extra loading/unloading stops, then drop, each on its
                   own full-width line so a long real street address always wraps cleanly instead

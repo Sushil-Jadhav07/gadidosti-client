@@ -9,6 +9,7 @@ export function routeForNotification({ type, meta = {} }) {
     case "payment":
     case "dispute":
     case "incident":
+    case "maintenance":
     case "chat":
       return meta.booking_id ? `/bookings/${meta.booking_id}` : null;
     default:

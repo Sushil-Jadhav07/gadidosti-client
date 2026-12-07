@@ -7,6 +7,7 @@ import { Truck, Wrench, MessageCircle, Receipt, ShieldAlert, ShieldCheck, Bell }
 const NOTIFICATION_CATEGORY = {
   booking: "operations",
   incident: "operations",
+  maintenance: "operations",
   chat: "operations",
   payment: "financial",
   dispute: "system",
@@ -17,6 +18,9 @@ const NOTIFICATION_CATEGORY = {
 const NOTIFICATION_META = {
   booking: { Icon: Truck, color: "primary" },
   incident: { Icon: Wrench, color: "warning" },
+  // A driver's "under maintenance" toggle — distinct from `incident` (trip_incidents rows),
+  // same icon/color since both are "something needs your attention on this trip."
+  maintenance: { Icon: Wrench, color: "warning" },
   chat: { Icon: MessageCircle, color: "primary" },
   payment: { Icon: Receipt, color: "success" },
   dispute: { Icon: ShieldAlert, color: "danger" },
