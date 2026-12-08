@@ -6,7 +6,7 @@ import {
   Building2, Route, ArrowUpDown, Check, Truck,
   ArrowRight, ArrowLeft, ArrowDown, MapPin, Package, Weight, Hash, ClipboardList, Zap,
   Pencil, LocateFixed, Plus, X, PackagePlus, PackageMinus, Crosshair, Radar, CalendarClock, Ruler, Phone,
-  PackageOpen, PackageCheck, User, Receipt,
+  PackageOpen, PackageCheck, User, Receipt, MessageCircle,
 } from "lucide-react";
 import StepIndicator from "../components/StepIndicator";
 import PlacesAutocompleteInput from "../components/PlacesAutocompleteInput";
@@ -280,6 +280,10 @@ export default function BookTruck() {
   const quoteRequestId = useRef(0);
   const [confirming, setConfirming] = useState(false);
   const [validatingLocation, setValidatingLocation] = useState(false);
+  // Set only for the geofence-specific rejection (PINCODE_REQUIRED/PINCODE_NOT_SERVICEABLE) —
+  // shows a persistent "continue on WhatsApp" fallback instead of just a transient toast, since
+  // this one has an actual alternative path, unlike every other validation error here.
+  const [geofenceBlocked, setGeofenceBlocked] = useState(false);
   const [form, setForm] = useState(() => {
     const stored = store.getState().bookingWizard;
     return stored?.step && stored.step < 5 && stored.form ? { ...INITIAL_FORM, ...stored.form } : INITIAL_FORM;
@@ -1019,6 +1023,7 @@ export default function BookTruck() {
   // confirms that.
   const handleValidateLocation = async () => {
     setValidatingLocation(true);
+    setGeofenceBlocked(false);
     try {
       const response = await api.post("/api/bookings/validate-location", {
         pickup_location: form.pickup,
@@ -1034,6 +1039,7 @@ export default function BookTruck() {
         // from the backend — only the generic "Validation failed" case gets the city-mismatch
         // guess below (still the near-universal cause of *that* one, for an intra-city trip).
         const isGeofenceError = ["PINCODE_REQUIRED", "PINCODE_NOT_SERVICEABLE"].includes(response?.errors?.code);
+        if (isGeofenceError) setGeofenceBlocked(true);
         const message = isGeofenceError
           ? response.message
           : form.transportType === "intra" && form.city
@@ -2566,6 +2572,24 @@ export default function BookTruck() {
                 </div>
               )}
               </div>
+
+              {step === 1 && geofenceBlocked && (
+                <div className="mx-5 md:mx-8 mb-4 flex-shrink-0 bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3">
+                  <MessageCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-green-800">We don't service this area yet</p>
+                    <p className="text-xs text-green-700 mt-0.5">You can still request a truck by chatting with us on WhatsApp — our team will arrange it manually.</p>
+                  </div>
+                  <a
+                    href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || ""}?text=${encodeURIComponent("Hi, I'd like to book a truck for an area outside your current service zone.")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-shrink-0 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> Continue on WhatsApp
+                  </a>
+                </div>
+              )}
 
               {/* Navigation Buttons — pinned as the card's own footer, not the page's, so
                   Back/Next stay put without scrolling even while the step content above
