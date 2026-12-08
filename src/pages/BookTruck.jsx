@@ -778,6 +778,11 @@ export default function BookTruck() {
           distance,
           duration_min: durationMin,
           duration_in_traffic_min: durationInTrafficMin,
+          // Lets a local-market rate card (e.g. Sampla/Rohtak/Jhajjar) show up in this live
+          // preview too, not just on the booking actually created — otherwise the quote shown
+          // here could silently disagree with the price the booking is later created at.
+          pickup_location: form.pickup,
+          drop_location: form.drop,
           // Feeds the nearby-truck-count surge (PricingModel.estimate) — omitted entirely
           // rather than sent as null/undefined when pickup hasn't been geocoded yet.
           ...(form.pickupLat != null && form.pickupLng != null
