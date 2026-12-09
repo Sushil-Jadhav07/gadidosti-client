@@ -6,9 +6,10 @@ import {
   Building2, Route, ArrowUpDown, Check, Truck,
   ArrowRight, ArrowLeft, ArrowDown, MapPin, Package, Weight, Hash, ClipboardList, Zap,
   Pencil, LocateFixed, Plus, X, PackagePlus, PackageMinus, Crosshair, Radar, CalendarClock, Ruler, Phone,
-  PackageOpen, PackageCheck, User, Receipt, MessageCircle,
+  PackageOpen, PackageCheck, User, Receipt, MessageCircle, MapPinOff,
 } from "lucide-react";
 import StepIndicator from "../components/StepIndicator";
+import BottomSheet from "../components/BottomSheet";
 import PlacesAutocompleteInput from "../components/PlacesAutocompleteInput";
 import DatePicker from "../components/DatePicker";
 import TimePicker from "../components/TimePicker";
@@ -1045,11 +1046,15 @@ export default function BookTruck() {
           : form.transportType === "intra" && form.city
           ? `Pickup and drop must both be within ${form.city} for an Intra-City booking. Please choose a location inside ${form.city}.`
           : response?.message || "These pickup/drop locations aren't valid for this trip";
-        throw new Error(message);
+        const err = new Error(message);
+        err.isGeofenceError = isGeofenceError;
+        throw err;
       }
       setStep(2);
     } catch (err) {
-      toast.error(err?.message || "These pickup/drop locations aren't valid for this trip");
+      // The geofence case gets its own modal (below) with the full explanation + WhatsApp
+      // button — a toast on top of that would just be the same message said twice.
+      if (!err?.isGeofenceError) toast.error(err?.message || "These pickup/drop locations aren't valid for this trip");
     } finally {
       setValidatingLocation(false);
     }
@@ -2573,23 +2578,6 @@ export default function BookTruck() {
               )}
               </div>
 
-              {step === 1 && geofenceBlocked && (
-                <div className="mx-5 md:mx-8 mb-4 flex-shrink-0 bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3">
-                  <MessageCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-green-800">We don't service this area yet</p>
-                    <p className="text-xs text-green-700 mt-0.5">You can still request a truck by chatting with us on WhatsApp — our team will arrange it manually.</p>
-                  </div>
-                  <a
-                    href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || ""}?text=${encodeURIComponent("Hi, I'd like to book a truck for an area outside your current service zone.")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-shrink-0 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" /> Continue on WhatsApp
-                  </a>
-                </div>
-              )}
 
               {/* Navigation Buttons — pinned as the card's own footer, not the page's, so
                   Back/Next stay put without scrolling even while the step content above
@@ -2648,6 +2636,38 @@ export default function BookTruck() {
       </div>
 
       <KycRequiredSheet isOpen={showKycSheet} onClose={() => setShowKycSheet(false)} />
+
+      {/* Pops up the moment the backend rejects pickup/drop as outside the serviceable area
+          (PINCODE_REQUIRED/PINCODE_NOT_SERVICEABLE) — a modal rather than just a toast/banner
+          since this is a dead end for the normal flow entirely; the customer needs a clear,
+          can't-miss next step (WhatsApp), not something easy to scroll past. */}
+      <BottomSheet isOpen={geofenceBlocked} onClose={() => setGeofenceBlocked(false)}>
+        <div className="flex flex-col items-center text-center pt-2">
+          <div className="w-14 h-14 rounded-full bg-amber-50 flex items-center justify-center mb-4">
+            <MapPinOff className="w-7 h-7 text-amber-600" />
+          </div>
+          <h3 className="font-poppins font-semibold text-lg text-neutral-800 mb-1">This location isn't serviceable yet</h3>
+          <p className="text-sm text-neutral-500 mb-6">
+            Your pickup or drop location is outside our current service area, so we can't book this automatically.
+            You can still get a truck arranged by chatting with us on WhatsApp — our team will take it from there.
+          </p>
+          <a
+            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || ""}?text=${encodeURIComponent("Hi, I'd like to book a truck for an area outside your current service zone.")}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setGeofenceBlocked(false)}
+            className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 mb-2.5"
+          >
+            <MessageCircle className="w-4.5 h-4.5" /> Continue on WhatsApp
+          </a>
+          <button
+            onClick={() => setGeofenceBlocked(false)}
+            className="w-full text-sm text-neutral-400 hover:text-neutral-600 py-2 transition-colors"
+          >
+            Try a different location instead
+          </button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }
